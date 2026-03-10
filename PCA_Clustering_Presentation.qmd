@@ -1,0 +1,302 @@
+---
+title: "Smartphone Usage & Productivity — PCA + K-means Clustering"
+subtitle: "Data Mining for Business — Project Presentation"
+author: ["Emmanuel Lawrance ANTHONY", "THIPPIREDDY Venkata Akhil Reddy", "Aryan Sunil Reddy", "Raja vinay kumar KOPPULA"]
+date: today
+
+format:
+  revealjs:
+    theme: beige
+    slide-number: true
+    navigation-mode: linear
+    preview-links: true
+    embed-resources: true
+    width: 1280
+    height: 720
+    margin: 0.06
+    transition: fade
+    css: styles.css
+
+execute:
+  echo: false
+  warning: false
+  message: false
+---
+
+# 1. Dataset Description
+
+## Source of the Data
+
+-   Dataset: Smartphone_Usage_Productivity_Dataset_50000.csv
+-   Source: Kaggle – Smartphone Usage and Productivity Dataset
+-   50,000 observations
+
+## Description of Variables
+
+Quantitative variables: - Age - Daily Phone Hours - Social Media Hours - Work Productivity Score - Sleep Hours - Stress Level - App Usage Count - Caffeine Intake - Weekend Screen Time
+
+Categorical variables: - Gender - Occupation - Device Type
+
+```{r}
+library(tidyverse)
+library(janitor)
+library(skimr)
+library(GGally)
+library(corrplot)
+library(FactoMineR)
+library(factoextra)
+library(cluster)
+library(scales)
+
+set.seed(123)
+```
+
+```{r}
+df_raw <- read_csv("Smartphone_Usage_Productivity_Dataset_50000.csv") %>%
+  clean_names()
+
+glimpse(df_raw)
+dim(df_raw)
+```
+
+# 2.Exploratory Data Analysis
+
+## **Descriptive Statistics**
+
+```{r}
+
+num_vars <- df_raw %>%
+  select(where(is.numeric))
+
+skim(num_vars)
+```
+
+## Interpretation
+
+-   The dataset consists of **50,000 observations describing smartphone usage patterns and lifestyle factors**.\
+    The variables capture different aspects of user behavior, including daily phone usage, social media activity, sleep patterns, stress levels, and work productivity.
+
+-   From the descriptive statistics, we observe considerable variability across individuals in smartphone usage. For example, daily phone hours and social media usage show a wide range of values, indicating that some users rely heavily on their smartphones while others use them more moderately.
+
+-   Similarly, lifestyle variables such as **sleep hours and stress levels also vary significantly**, suggesting that smartphone usage may interact with broader behavioral and well-being patterns.
+
+-   These differences across individuals highlight the importance of applying **multivariate analysis techniques** to uncover hidden behavioral structures in the data.
+
+## Correlation Analysis
+
+```{r}
+cor_matrix <- cor(num_vars)
+corrplot(cor_matrix, method = "color", type = "upper")
+```
+
+## **Interpretation:**
+
+-   The correlation matrix shows strong positive relationships between **Daily Phone Hours, Social Media Hours, and App Usage Count**, indicating that users who spend more time on their phones also tend to use more applications and social media platforms.
+
+-   A noticeable negative relationship is observed between **Work Productivity Score and Stress Level**, suggesting that higher stress levels are associated with lower productivity.
+
+-   Since several quantitative variables are moderately to strongly correlated, applying **Principal Component Analysis (PCA)** is appropriate to reduce multicollinearity and summarize the information into fewer dimensions.
+
+# 3. Principal Component Analysis (PCA)
+
+## Research Question
+
+The objective of this study is to determine whether distinct behavioral profiles of smartphone users can be identified based on their smartphone usage intensity and lifestyle indicators such as sleep patterns, stress levels, and productivity scores.
+
+By analyzing these variables together, we aim to understand how different patterns of digital engagement relate to broader lifestyle behaviors.
+
+## Justification of Methods
+
+-   Principal Component Analysis (PCA)
+
+    > The dataset contains several quantitative variables that are correlated with each other, particularly those related to smartphone usage such as daily phone hours, social media hours, and weekend screen time.
+    >
+    > PCA is applied to reduce dimensionality by transforming the original correlated variables into a smaller set of independent principal components. This helps summarize the main patterns in the data while avoiding redundancy and multicollinearity.
+
+-   K-means Clustering
+
+    > K-means clustering is then applied to the PCA scores to group individuals into homogeneous clusters based on their behavioral characteristics.
+    >
+    > This unsupervised learning technique allows us to identify natural groupings of smartphone users with similar usage patterns and lifestyle indicators, thereby revealing distinct behavioral profiles.
+
+    ## **PCA**
+
+    ```{r}
+    "PCA"
+    X_scaled <- scale(num_vars)
+    pca_res <- prcomp(X_scaled)
+
+    summary(pca_res)
+    ```
+
+## **Scree Plot**
+
+```{r}
+
+fviz_eig(pca_res, addlabels = TRUE)
+
+```
+
+## **Interpretation**
+
+-   The scree plot shows how much variance in the data is explained by each principal component.
+
+-   The first principal component captures the largest share of variability in the dataset, while the second component explains an additional portion of the variance. Together, the first two components explain a substantial proportion of the total variation in smartphone usage and lifestyle behaviors.
+
+-   After the second component, the contribution of additional components decreases significantly, indicating diminishing returns in terms of explanatory power.
+
+-   Based on this pattern, **we retain the first two principal components**, which provide a meaningful low-dimensional representation of the dataset while preserving most of the relevant information.
+
+## **PCA Loadings**
+
+```{r}
+#| fig-width: 9
+#| fig-height: 5
+
+loadings <- pca_res$rotation
+head(loadings)
+fviz_pca_var(pca_res)
+```
+
+## Interpretation
+
+-   The PCA loading plot helps us understand how each original variable contributes to the principal components.
+
+-   The first principal component appears to be strongly associated with **smartphone usage intensity**, as variables such as Daily Phone Hours, Social Media Hours, and Weekend Screen Time contribute significantly to this dimension.
+
+-   This suggests that PC1 captures a behavioral gradient ranging from **low smartphone engagement to high digital activity**.
+
+-   The second principal component reflects more **lifestyle-related factors**, including variables such as stress level, sleep duration, and productivity score.
+
+-   As a result, the PCA structure separates **usage intensity from well-being indicators**, allowing us to interpret the data along two meaningful behavioral dimensions.
+
+## Theoretical Background
+
+### Principal Component Analysis (PCA)
+
+• PCA is a **dimensionality reduction technique** used to summarize information contained in a large set of correlated variables.\
+• It transforms the original variables into a new set of **uncorrelated variables called principal components**.\
+• Each principal component explains a portion of the **total variance** in the dataset.\
+• The first components capture the **most important patterns in the data**.
+
+### K-means Clustering
+
+• K-means is an **unsupervised learning algorithm** used to group similar observations.\
+• The method partitions the data into **K clusters** based on similarity.\
+• Each observation is assigned to the cluster with the **nearest centroid**.\
+• The objective is to **minimize the within-cluster variance**.
+
+## **PCA Scores for Clustering**
+
+```{r}
+scores <- as.data.frame(pca_res$x[,1:2])
+colnames(scores) <- c("PC1", "PC2")
+
+head(scores)
+```
+
+## Interpretation
+
+-   The PCA scores represent the coordinates of each observation in the reduced principal component space.
+
+-   Instead of working with the original nine quantitative variables, each individual is now represented by their position along the first two principal components.
+
+-   This transformation simplifies the structure of the data while preserving the most important patterns of variability.
+
+-   Using these PCA scores for clustering improves the robustness of segmentation because it **reduces noise, removes multicollinearity, and captures the dominant behavioral dimensions of smartphone usage.**
+
+# 4.K-means Clustering
+
+## **Elbow Method**
+
+```{r}
+#| fig-width: 9
+#| fig-height: 5
+
+wss <- numeric(10)
+
+for (k in 1:10) {
+  km <- kmeans(scores, centers = k, nstart = 10)
+  wss[k] <- km$tot.withinss
+}
+
+plot(
+  1:10, wss,
+  type = "b",
+  pch = 19,
+  xlab = "Number of Clusters (K)",
+  ylab = "Total Within-Cluster Sum of Squares",
+  main = "Elbow Method"
+)
+```
+
+## Interpretation
+
+-   The elbow method is used to determine the optimal number of clusters for the K-means algorithm.
+
+-   As the number of clusters increases, the within-cluster sum of squares decreases because observations are grouped into more refined clusters. However, beyond a certain point, the improvement becomes marginal.
+
+-   In the plot, we observe a clear inflection point around **K = 3**, where the rate of improvement slows down significantly.
+
+-   This indicates that dividing the data into three clusters captures most of the natural structure present in the dataset while avoiding unnecessary model complexity.
+
+-   Therefore, **three clusters are selected as the optimal segmentation solution.**
+
+## **Run K-means**
+
+```{r}
+K <- 3
+km_res <- kmeans(scores, centers = K, nstart = 25)
+table(km_res$cluster)
+```
+
+## **Cluster Visualization**
+
+```{r}
+fviz_cluster(km_res, data = scores)
+```
+
+## Interpretation
+
+-   The cluster visualization shows the distribution of individuals in the two-dimensional PCA space, with colors representing the different clusters identified by the K-means algorithm.
+
+-   The clusters appear relatively compact and well separated, suggesting that the segmentation effectively captures meaningful differences in user behavior.
+
+-   Each cluster corresponds to a distinct region of the behavioral space defined by smartphone usage intensity and lifestyle indicators.
+
+-   This visual separation supports the validity of the clustering solution and indicates that the dataset contains **distinct behavioral profiles of smartphone users.**
+
+## **Cluster Profiles**
+
+```{r}
+df_cluster <- df_raw
+df_cluster$cluster <- km_res$cluster
+
+cluster_summary <- df_cluster %>%
+  group_by(cluster) %>%
+  summarise(across(where(is.numeric), mean))
+
+cluster_summary
+```
+
+## **Interpretation**
+
+-   The cluster profile table summarizes the average values of the variables within each group, allowing us to characterize the behavioral patterns of each cluster.
+
+-   One cluster is characterized by **high smartphone usage, increased social media activity, and higher stress levels**, suggesting a group of heavy digital users.
+
+-   Another cluster displays **moderate usage levels combined with balanced lifestyle indicators**, representing average or typical smartphone users.
+
+-   The third cluster is associated with **lower phone usage, higher sleep duration, and stronger productivity scores**, indicating individuals who maintain healthier digital habits.
+
+-   These clusters provide a clear segmentation of smartphone users based on both digital engagement and well-being characteristics.
+
+# 5. Conclusions
+
+-   This analysis demonstrates how multivariate techniques can uncover meaningful behavioral patterns in large datasets.
+
+-   Principal Component Analysis effectively reduced the dimensionality of the dataset by summarizing correlated variables into a smaller number of interpretable components.
+
+-   Using these components, K-means clustering identified three distinct user segments that differ in smartphone usage intensity, lifestyle habits, and productivity outcomes.
+
+-   These findings provide valuable insights into how digital behavior interacts with well-being and productivity, and they can inform strategies for promoting healthier smartphone usage patterns.
